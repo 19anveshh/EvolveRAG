@@ -1,0 +1,21 @@
+[project]
+name = "evolve-rag"
+version = "0.1.0"
+description = "Step-by-step RAG evaluation lab across 6 incremental versions"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain",
+    "langchain-core",
+    "langchain-community",
+    "langchain-text-splitters",
+    "langchain-huggingface",
+    "langchain-groq",
+    "faiss-cpu",
+    "rank-bm25",
+    "sentence-transformers",
+    "python-dotenv",
+    "pydantic",
+]
+
+[tool.uv]
+dev-dependencies = []
