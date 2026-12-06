@@ -35,6 +35,7 @@ BENCHMARKS = [
     {"version": "v4", "label": "V4 Structure", "chunks": 9, "hit_rate": 100.0, "mrr": 0.889, "faithfulness": None, "note": "Header splitting fixed q1 (9 clean chunks)"},
     {"version": "v5", "label": "V5 Reranker", "chunks": 9, "hit_rate": 100.0, "mrr": 0.944, "faithfulness": None, "note": "Local CrossEncoder pushed 8/9 to Rank 1"},
     {"version": "v6", "label": "V6 LLM + Judge", "chunks": 9, "hit_rate": 100.0, "mrr": 0.944, "faithfulness": 100.0, "note": "End-to-end LLM + Pydantic Judge (9/9)"},
+    {"version": "v7", "label": "V7 Production", "chunks": 9, "hit_rate": 88.9, "mrr": 0.889, "faithfulness": 88.9, "note": "2-layer refusal (-11.0 cutoff + LLM guardrail)"},
 ]
 
 def tokenize(text: str) -> list[str]:
@@ -158,13 +159,13 @@ def run_query(req: QueryRequest):
     k = max(1, min(req.k, 5))
 
     filters = {}
-    if version in ("v3", "v4", "v5", "v6"):
+    if version in ("v3", "v4", "v5", "v6", "v7"):
         if req.category and req.category != "all":
             filters["category"] = req.category
         if req.year and req.year != "all":
             filters["year"] = int(req.year)
 
-    use_struct = version in ("v4", "v5", "v6")
+    use_struct = version in ("v4", "v5", "v6", "v7")
     chunks_pool = engine.struct_chunks if use_struct else engine.naive_chunks
     faiss_index = engine.struct_faiss if use_struct else engine.naive_faiss
     bm25_index = engine.struct_bm25 if use_struct else engine.naive_bm25
@@ -172,12 +173,12 @@ def run_query(req: QueryRequest):
     pipeline_steps = []
 
     t0 = time.perf_counter()
-    active_filter = version in ("v3", "v4", "v5", "v6") and bool(filters)
+    active_filter = version in ("v3", "v4", "v5", "v6", "v7") and bool(filters)
     matched_count = sum(1 for c in chunks_pool if matches_filters(c, filters)) if active_filter else len(chunks_pool)
     pipeline_steps.append({
         "id": "filter",
         "name": "Metadata Pre-Filter",
-        "active": version in ("v3", "v4", "v5", "v6"),
+        "active": version in ("v3", "v4", "v5", "v6", "v7"),
         "detail": f"{matched_count}/{len(chunks_pool)} chunks" + (f" ({filters})" if active_filter else " (unfiltered)"),
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
@@ -232,7 +233,7 @@ def run_query(req: QueryRequest):
             rrf_scores[key] = rrf_scores.get(key, 0.0) + 1.0 / (60 + rank + 1)
             doc_lookup[key] = doc
         ranked_keys = sorted(rrf_scores.keys(), key=lambda x: rrf_scores[x], reverse=True)
-        limit = 6 if version in ("v5", "v6") else k
+        limit = 6 if version in ("v5", "v6", "v7") else k
         fused_docs = [doc_lookup[key] for key in ranked_keys[:limit]]
         scores_map = {key: round(rrf_scores[key], 4) for key in ranked_keys[:limit]}
     pipeline_steps.append({
@@ -246,10 +247,13 @@ def run_query(req: QueryRequest):
     t0 = time.perf_counter()
     final_docs = fused_docs[:k]
     final_scores = []
-    if version in ("v5", "v6") and fused_docs:
+    if version in ("v5", "v6", "v7") and fused_docs:
         pairs = [(req.question, doc.page_content) for doc in fused_docs]
         ce_scores = engine.reranker.predict(pairs)
-        ranked = sorted(zip(ce_scores, fused_docs), key=lambda x: x[0], reverse=True)[:k]
+        ranked = sorted(zip(ce_scores, fused_docs), key=lambda x: x[0], reverse=True)
+        if version == "v7":
+            ranked = [(s, d) for s, d in ranked if s >= -11.0]
+        ranked = ranked[:k]
         final_docs = [doc for _, doc in ranked]
         final_scores = [round(float(s), 3) for s, _ in ranked]
     else:
@@ -259,17 +263,23 @@ def run_query(req: QueryRequest):
     pipeline_steps.append({
         "id": "rerank",
         "name": "Cross-Encoder Rerank",
-        "active": version in ("v5", "v6"),
-        "detail": f"Reranked {len(fused_docs)} -> Top {len(final_docs)}" if version in ("v5", "v6") else "Disabled before V5",
+        "active": version in ("v5", "v6", "v7"),
+        "detail": (
+            f"Reranked {len(fused_docs)} -> Top {len(final_docs)}" + (" (cutoff -11.0)" if version == "v7" else "")
+            if version in ("v5", "v6", "v7")
+            else "Disabled before V5"
+        ),
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
     t0 = time.perf_counter()
     answer = None
     grade = None
-    llm_active = version == "v6" and req.use_llm
+    llm_active = version in ("v6", "v7") and req.use_llm
     if llm_active:
-        if engine.llm is None:
+        if version == "v7" and not final_docs:
+            answer = "I don't have enough relevant information in the indexed documents to answer that."
+        elif engine.llm is None:
             answer = "GROQ_API_KEY not found in .env - showing retrieved chunks only."
         else:
             context = "\n\n".join(d.page_content for d in final_docs)
@@ -310,7 +320,7 @@ def run_query(req: QueryRequest):
                 "year": doc.metadata.get("year", ""),
                 "section": doc.metadata.get("section", ""),
                 "score": final_scores[idx] if idx < len(final_scores) else None,
-                "score_type": "CrossEncoder" if version in ("v5", "v6") else ("RRF" if version != "v1" else "FAISS"),
+                "score_type": "CrossEncoder" if version in ("v5", "v6", "v7") else ("RRF" if version != "v1" else "FAISS"),
                 "content": doc.page_content,
             }
             for idx, doc in enumerate(final_docs)
