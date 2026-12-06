@@ -8,6 +8,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder
@@ -27,6 +28,7 @@ EVAL_FILE = BASE_DIR / "eval" / "eval_set.json"
 FRONTEND_FILE = BASE_DIR / "frontend" / "index.html"
 
 app = FastAPI(title="EvolveRAG Studio API")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend"), name="static")
 
 BENCHMARKS = [
     {"version": "v1", "label": "V1 Naive FAISS", "chunks": 14, "hit_rate": 88.9, "mrr": 0.722, "faithfulness": None, "note": "Dense FAISS only; missed q9"},
