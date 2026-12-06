@@ -6,6 +6,31 @@ Instead of wrapping everything in a black-box framework, I built the core retrie
 
 ---
 
+## Live Studio Demo (V1 Naive vs. V6 Full Pipeline)
+
+Comparing **V1 (FAISS only)** against **V6 (Pre-Filter + BM25 + FAISS + RRF + Cross-Encoder + Pydantic Judge)** on the same paraphrased query (`"Do charities get a cheaper subscription price?"`):
+
+| V1 Naive Baseline | V6 Full Pipeline + LLM Judge |
+| :---: | :---: |
+| ![V1 Naive RAG Baseline](assets/demo_v1_baseline.png) | ![V6 Full Pipeline with Judge](assets/demo_v6_full.png) |
+
+## System Architecture (V6 / V7 Pipeline)
+
+```mermaid
+flowchart LR
+    Q["User Query + Filters"] --> PF["Metadata Pre-Filter"]
+    PF --> F["FAISS Dense (all-MiniLM)"]
+    PF --> B["BM25 Lexical (score > 0)"]
+    F --> RRF["RRF Fusion (Top 6)"]
+    B --> RRF
+    RRF --> CE["Cross-Encoder Reranker"]
+    CE --> CUT["Layer 1: Score Cutoff (-11.0)"]
+    CUT --> LLM["LLM + Layer 2 Refusal"]
+    LLM --> J["Pydantic Judge (Faithfulness & Relevancy)"]
+```
+
+---
+
 ## How I Built This (Transparency & Ownership)
 
 - **Built & benchmarked hands-on (V1 – V6 Core Engine):**
