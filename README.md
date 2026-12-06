@@ -1,6 +1,6 @@
 # EvolveRAG
 
-A step-by-step RAG evaluation lab that benchmarks retrieval and generation quality across six incremental versions. It starts from a basic dense FAISS baseline (V1) and evolves to a pre-filtered, structure-aware, BM25 + FAISS hybrid retriever with Cross-Encoder re-ranking and a Pydantic LLM-as-a-Judge evaluator (V6).
+A step-by-step RAG evaluation lab that benchmarks retrieval and generation quality across seven incremental versions. It starts from a basic dense FAISS baseline (V1) and evolves to a production-grade RAG system with multi-format ingestion, auto-extracted metadata, Cross-Encoder re-ranking, 2-layer hallucination defense, and a Pydantic LLM-as-a-Judge evaluator (V7).
 
 ## Dataset & Eval Design
 
@@ -27,7 +27,7 @@ The lab uses four realistic company markdown docs plus a nine-question golden ev
 | `v3_metadata_rag.py` | + Metadata Pre-Filtering (`category`, `year`) + Zero-Score BM25 Guard | 14 | 9/9 (100.0%) | 0.889 | — | — |
 | `v4_structure_rag.py` | + Structure-Aware Splitting (`MarkdownHeaderTextSplitter`, `strip_headers=False`) | 9 | 9/9 (100.0%) | 0.889 | — | — |
 | `v5_rerank_rag.py` | + Local Cross-Encoder Re-ranker (`ms-marco-MiniLM-L-6-v2`, ~213 ms/query CPU) | 9 | 9/9 (100.0%) | 0.944 | — | — |
-| `v6_full_rag_eval.py` | + End-to-End LLM + Pydantic LLM-as-a-Judge | 9 | 9/9 (100.0%) | 0.944 | 9/9 (100.0%) | 9/9 (100.0%) |
+| `v7_production_rag.py` | + Auto-metadata, multi-format ingestion (`.md`/`.txt`/`.pdf`), rate limiting, and 2-layer refusal (`-10.8` CrossEncoder cutoff + LLM guardrail) | 9 | 8/9 (88.9%) | 0.889 | 8/9 (88.9%) | 8/9 (88.9%) |
 
 ### Key Takeaways
 
@@ -65,6 +65,7 @@ uv run python v3_metadata_rag.py
 uv run python v4_structure_rag.py
 uv run python v5_rerank_rag.py
 uv run python v6_full_rag_eval.py
+uv run python v7_production_rag.py
 ```
 
 ## Version Summary
@@ -76,4 +77,23 @@ uv run python v6_full_rag_eval.py
 | V3 | Added metadata pre-filtering (`category`, `year`) and zero-score BM25 guard |
 | V4 | Switched from fixed-size character splitting to markdown header-based splitting |
 | V5 | Added a local Cross-Encoder to re-rank the top-6 hybrid shortlist down to top-2 |
-| V6 | Connected an LLM to the V5 retriever and added Pydantic LLM-as-a-Judge grading Faithfulness and Answer Relevancy |
+|| V6 | Connected an LLM to the V5 retriever and added Pydantic LLM-as-a-Judge grading Faithfulness and Answer Relevancy |
+|| V7 | Added production-grade features: multi-format ingestion (`.md`/`.txt`/`.pdf`), auto-extracted metadata, per-client rate limiting, CrossEncoder score-cutoff compression, and 2-layer hallucination defense |
+
+## Interactive Local UI (`EvolveRAG Studio`)
+
+Launch the FastAPI motion-graphics dashboard locally:
+
+```bash
+uv run uvicorn app:app --reload --port 8000
+```
+
+Then open `http://127.0.0.1:8000` in your browser. The studio lets you:
+
+- Run queries against any version (V1–V7) and watch the full retrieval pipeline execute in real time
+- See per-stage timing (Metadata Pre-Filter → FAISS → BM25 → RRF Fusion → Cross-Encoder Rerank → LLM + Judge)
+- View retrieved chunks with CrossEncoder scores, source, category, and year metadata
+- Read LLM-generated answers with Pydantic Judge Faithfulness and Answer Relevancy grades
+- Inspect benchmark results across all versions
+
+`GROQ_API_KEY` is only needed for V6/V6-equivalent LLM answering in V7; retrieval-only modes work without it.

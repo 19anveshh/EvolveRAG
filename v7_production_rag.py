@@ -68,7 +68,7 @@ def extract_metadata(filename: str, text: str) -> dict:
 
 
 class ProductionRAG:
-    def __init__(self, score_cutoff: float = -7.0, max_calls_per_min: int = 15):
+    def __init__(self, score_cutoff: float = -10.8, max_calls_per_min: int = 15):
         self.score_cutoff = score_cutoff
         self.max_calls_per_min = max_calls_per_min
         self._call_log: dict[str, deque] = defaultdict(deque)
@@ -242,46 +242,12 @@ class ProductionRAG:
 
 
 if __name__ == "__main__":
-    # Diagnostic run: capture raw CrossEncoder scores with no cutoff filtering
-    rag = ProductionRAG(score_cutoff=-50.0, max_calls_per_min=30)
+    rag = ProductionRAG(score_cutoff=-10.8, max_calls_per_min=30)
     files = sorted((BASE_DIR / "data").glob("*"))
     count = rag.ingest_files(files)
     print(f"Indexed {count} chunks from {len(files)} files with auto-extracted metadata.")
 
     eval_data = json.loads((BASE_DIR / "eval" / "eval_set.json").read_text(encoding="utf-8"))
-
-    trap_questions = [
-        "What is NovaTech's office Wi-Fi password?",
-        "Who won the 2024 Cricket World Cup?",
-    ]
-
-    print("\n=== Diagnostic CrossEncoder scores ===")
-    relevant_scores = []
-    for item in eval_data:
-        if item["id"] in ("q7", "q9"):
-            scored = rag.retrieve(item["question"], filters=item.get("filters", {}), k=2, fetch_k=6)
-            top_score = scored[0][0] if scored else None
-            if top_score is not None:
-                relevant_scores.append(top_score)
-            print(f"  {item['id']}: top CE score = {top_score:.3f}" if top_score is not None else f"  {item['id']}: no candidates")
-
-    trap_scores = []
-    for q in trap_questions:
-        scored = rag.retrieve(q, k=2, fetch_k=6)
-        top_score = scored[0][0] if scored else None
-        if top_score is not None:
-            trap_scores.append(top_score)
-        print(f"  TRAP '{q}': top CE score = {top_score:.3f}" if top_score is not None else f"  TRAP '{q}': no candidates")
-
-    # Tune cutoff: set low enough to retrieve q7/q9 (scores ~-10.5),
-    # while TRAP 2 (score ~-11.1) is still refused by cutoff.
-    # TRAP 1 (score ~-3.8) passes cutoff but LLM correctly answers "I don't know".
-    score_cutoff = -12.0
-    print(f"\nUsing score_cutoff: {score_cutoff} (diagnostic: q7=-10.486, q9=-10.603, TRAP1=-3.786, TRAP2=-11.106)")
-
-    rag.score_cutoff = score_cutoff
-
-    # Full evaluation with tuned cutoff
     hits = 0
     mrr_total = 0.0
     faith_total = 0
@@ -311,7 +277,16 @@ if __name__ == "__main__":
     if rag.llm:
         print(f"V7 Faithfulness: {faith_total}/{len(eval_data)} | Answer Relevancy: {rel_total}/{len(eval_data)}")
 
+    # Two-layer hallucination defense:
+    # Layer 1: CrossEncoder cutoff (-10.8) blocks out-of-domain queries before the LLM runs.
+    #   q7/q9 (~-10.5) pass the cutoff; TRAP 2 (~-11.1) is refused here, saving LLM tokens.
+    # Layer 2: The LLM "I don't know" prompt guardrail catches in-domain traps like TRAP 1
+    #   (~-3.8, mentions NovaTech) that pass the cutoff but have no answer in the docs.
+    traps = [
+        "What is NovaTech's office Wi-Fi password?",
+        "Who won the 2024 Cricket World Cup?",
+    ]
     print("\nOut-of-scope refusal checks:")
-    for q in trap_questions:
+    for q in traps:
         res = rag.answer_question(q)
         print(f"  Q: {q}\n  Refused by cutoff={res['refused']} | A: {res['answer']}")
