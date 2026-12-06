@@ -15,6 +15,9 @@ dependencies = [
     "sentence-transformers",
     "python-dotenv",
     "pydantic",
+    "fastapi",
+    "uvicorn",
+    "pypdf",
 ]
 
 [tool.uv]
