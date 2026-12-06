@@ -171,7 +171,6 @@ def run_query(req: QueryRequest):
 
     pipeline_steps = []
 
-    # Stage 1: Metadata Pre-Filter
     t0 = time.perf_counter()
     active_filter = version in ("v3", "v4", "v5", "v6") and bool(filters)
     matched_count = sum(1 for c in chunks_pool if matches_filters(c, filters)) if active_filter else len(chunks_pool)
@@ -183,7 +182,6 @@ def run_query(req: QueryRequest):
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
-    # Stage 2: FAISS Dense Search
     t0 = time.perf_counter()
     fetch_k = k if version == "v1" else 6
     faiss_docs = faiss_index.similarity_search(
@@ -199,7 +197,6 @@ def run_query(req: QueryRequest):
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
-    # Stage 3: BM25 Lexical Search
     t0 = time.perf_counter()
     bm25_docs = []
     if version != "v1":
@@ -219,7 +216,6 @@ def run_query(req: QueryRequest):
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
-    # Stage 4: RRF Fusion
     t0 = time.perf_counter()
     if version == "v1":
         fused_docs = faiss_docs[:k]
@@ -247,7 +243,6 @@ def run_query(req: QueryRequest):
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
-    # Stage 5: Cross-Encoder Re-ranker
     t0 = time.perf_counter()
     final_docs = fused_docs[:k]
     final_scores = []
@@ -265,18 +260,17 @@ def run_query(req: QueryRequest):
         "id": "rerank",
         "name": "Cross-Encoder Rerank",
         "active": version in ("v5", "v6"),
-        "detail": f"Reranked {len(fused_docs)} → Top {len(final_docs)}" if version in ("v5", "v6") else "Disabled before V5",
+        "detail": f"Reranked {len(fused_docs)} -> Top {len(final_docs)}" if version in ("v5", "v6") else "Disabled before V5",
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     })
 
-    # Stage 6: LLM Answer + Judge
     t0 = time.perf_counter()
     answer = None
     grade = None
     llm_active = version == "v6" and req.use_llm
     if llm_active:
         if engine.llm is None:
-            answer = "GROQ_API_KEY not found in .env — showing retrieved chunks only."
+            answer = "GROQ_API_KEY not found in .env - showing retrieved chunks only."
         else:
             context = "\n\n".join(d.page_content for d in final_docs)
             ans_prompt = (

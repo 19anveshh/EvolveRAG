@@ -68,7 +68,7 @@ def extract_metadata(filename: str, text: str) -> dict:
 
 
 class ProductionRAG:
-    def __init__(self, score_cutoff: float = -10.8, max_calls_per_min: int = 15):
+    def __init__(self, score_cutoff: float = -11.0, max_calls_per_min: int = 15):
         self.score_cutoff = score_cutoff
         self.max_calls_per_min = max_calls_per_min
         self._call_log: dict[str, deque] = defaultdict(deque)
@@ -242,7 +242,7 @@ class ProductionRAG:
 
 
 if __name__ == "__main__":
-    rag = ProductionRAG(score_cutoff=-10.8, max_calls_per_min=30)
+    rag = ProductionRAG(score_cutoff=-11.0, max_calls_per_min=30)
     files = sorted((BASE_DIR / "data").glob("*"))
     count = rag.ingest_files(files)
     print(f"Indexed {count} chunks from {len(files)} files with auto-extracted metadata.")
@@ -278,7 +278,7 @@ if __name__ == "__main__":
         print(f"V7 Faithfulness: {faith_total}/{len(eval_data)} | Answer Relevancy: {rel_total}/{len(eval_data)}")
 
     # Two-layer hallucination defense:
-    # Layer 1: CrossEncoder cutoff (-10.8) blocks out-of-domain queries before the LLM runs.
+    # Layer 1: CrossEncoder cutoff (-11.0) blocks out-of-domain queries before the LLM runs.
     #   q7/q9 (~-10.5) pass the cutoff; TRAP 2 (~-11.1) is refused here, saving LLM tokens.
     # Layer 2: The LLM "I don't know" prompt guardrail catches in-domain traps like TRAP 1
     #   (~-3.8, mentions NovaTech) that pass the cutoff but have no answer in the docs.

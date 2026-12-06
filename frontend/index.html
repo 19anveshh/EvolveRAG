@@ -1,326 +1,1198 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EvolveRAG Studio</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EVOLVERAG — STUDIO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/lenis@1.3.30/dist/lenis.css" />
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; color: #f8fafc; line-height: 1.5; }
-  .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #334155; }
-  h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.5px; }
-  .badge { font-size: 0.75rem; padding: 2px 8px; background: #334155; border-radius: 4px; color: #94a3b8; }
-  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 24px; }
-  .panel { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; }
-  .panel h2 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 12px; }
-  .flex-row { display: flex; gap: 12px; margin-bottom: 12px; }
-  .flex-col { display: flex; flex-direction: column; gap: 8px; }
-  label { font-size: 0.8125rem; color: #cbd5e1; }
-  select, input[type="text"], input[type="number"] { background: #0f172a; border: 1px solid #475569; color: #f8fafc; padding: 8px 10px; border-radius: 6px; font-size: 0.9rem; width: 100%; }
-  select:focus, input:focus { outline: none; border-color: #3b82f6; }
-  button { background: #3b82f6; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-  button:hover { background: #2563eb; }
-  button:disabled { background: #475569; cursor: not-allowed; }
-  .btn-sm { padding: 6px 10px; font-size: 0.8125rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  th { text-align: left; color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; padding: 8px 6px; border-bottom: 1px solid #334155; }
-  td { padding: 8px 6px; border-bottom: 1px solid #2d3748; }
-  tr:hover td { background: rgba(59, 130, 246, 0.08); }
-  .version-cell { font-family: monospace; font-size: 0.8125rem; color: #93c5fd; }
-  .metric { font-weight: 600; color: #f8fafc; }
-  .metric-bad { color: #f87171; }
-  .metric-good { color: #4ade80; }
-  .metric-none { color: #64748b; }
-  #query-section { margin-top: 20px; }
-  .status { font-size: 0.8125rem; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; background: #151e2b; border: 1px solid #334155; color: #94a3b8; }
-  .status.ok { color: #4ade80; border-color: #16a34a; }
-  .status.warn { color: #fbbf24; border-color: #d97706; }
-  .status.err { color: #f87171; border-color: #dc2626; }
-  .pipeline { margin-bottom: 16px; }
-  .step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; margin-bottom: 6px; font-size: 0.875rem; }
-  .step.inactive { opacity: 0.55; }
-  .step .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
-  .step.active .dot { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
-  .step .label { flex: 1; font-weight: 600; color: #e2e8f0; }
-  .step .detail { color: #94a3b8; font-size: 0.8125rem; }
-  .chunks { margin-bottom: 16px; }
-  .chunk { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
-  .chunk-header { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 8px; }
-  .chunk-rank { font-family: monospace; font-weight: 700; color: #93c5fd; font-size: 0.875rem; }
-  .chunk-meta { color: #94a3b8; font-size: 0.75rem; }
-  .chunk-content { font-size: 0.875rem; color: #cbd5e1; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .score { font-family: monospace; font-weight: 600; color: #4ade80; }
-  .answer-card { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
-  .answer-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
-  .answer-text { font-size: 0.95rem; color: #f8fafc; white-space: pre-wrap; margin-bottom: 8px; }
-  .grade { display: flex; gap: 12px; font-size: 0.875rem; color: #cbd5e1; }
-  .grade-item { display: flex; align-items: center; gap: 6px; }
-  .grade-value { font-weight: 700; font-family: monospace; }
-  .grade-1 { color: #4ade80; }
-  .grade-0 { color: #f87171; }
-  .llm-note { font-size: 0.8125rem; color: #94a3b8; margin-top: 8px; }
-  .total { font-size: 0.875rem; color: #94a3b8; margin-top: 8px; }
-  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #475569; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  :root {
+    --bg: #080808;
+    --fg: #ecebe4;
+    --muted: #6e6d6a;
+    --accent: #ccff00;
+    --ink: #1a1a1a;
+    --border: #262626;
+    --coord: #3a3a3a;
+    --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 16px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 48px;
+    position: relative;
+  }
+
+  section {
+    min-height: 100vh;
+    padding: 120px 0;
+    position: relative;
+  }
+
+  .coord {
+    position: absolute;
+    font-size: 10px;
+    font-family: "JetBrains Mono", monospace;
+    color: var(--coord);
+    letter-spacing: 0.05em;
+    user-select: none;
+  }
+  .coord--tl { top: 24px; left: 48px; }
+  .coord--tr { top: 24px; right: 48px; text-align: right; }
+  .coord--bl { bottom: 24px; left: 48px; }
+  .coord--br { bottom: 24px; right: 48px; text-align: right; }
+
+  .display {
+    font-family: "Syne", sans-serif;
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 9vw, 7rem);
+  }
+
+  h2 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+  }
+
+  h3 {
+    font-size: clamp(1.25rem, 3vw, 2rem);
+    font-weight: 700;
+  }
+
+  p.lead {
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    color: var(--muted);
+    max-width: 640px;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 14px 24px;
+    border-radius: 0;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+  }
+
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn--accent {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  .btn--accent:hover {
+    background: var(--bg);
+    color: var(--accent);
+  }
+
+  .cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%) scale(1);
+    mix-blend-mode: difference;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+    opacity: 0;
+  }
+
+  body.cursor-ready .cursor {
+    opacity: 1;
+  }
+
+  .cursor--hover {
+    transform: translate(-50%, -50%) scale(2.5);
+    border-color: var(--fg);
+    background: rgba(204, 255, 0, 0.15);
+  }
+
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 100;
+    padding: 24px 48px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  .logo {
+    font-family: "Syne", sans-serif;
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.05em;
+    color: var(--fg);
+    text-decoration: none;
+    position: relative;
+    z-index: 101;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .nav-links a:hover {
+    color: var(--accent);
+  }
+
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding-top: 120px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    max-width: 1440px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .hero-title .word {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(40px);
+  }
+
+  .hero-subtitle {
+    margin-top: 24px;
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    color: var(--muted);
+    max-width: 480px;
+    line-height: 1.6;
+  }
+
+  .hero-meta {
+    margin-top: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .meta-item {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+
+  .meta-value {
+    font-family: "Syne", sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    color: var(--fg);
+  }
+
+  .meta-label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+
+  .hero-visual {
+    position: relative;
+    height: 560px;
+    border: 1px solid var(--border);
+    background: #0a0a0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero-visual::before {
+    content: "V1 → V7";
+    font-family: "JetBrains Mono", monospace;
+    font-size: clamp(1.5rem, 4vw, 3rem);
+    font-weight: 800;
+    color: var(--accent);
+    opacity: 0.15;
+  }
+
+  .timeline {
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .timeline-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 48px;
+  }
+
+  .timeline-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 40px;
+    display: block;
+  }
+
+  .timeline-track {
+    display: flex;
+    gap: 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 40px;
+    position: relative;
+  }
+
+  .timeline-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .version-card {
+    flex: 0 0 auto;
+    width: 260px;
+    border: 1px solid var(--border);
+    background: #0a0a0a;
+    padding: 24px;
+    position: relative;
+    opacity: 0.4;
+    transform: scale(0.95);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+
+  .version-card.active {
+    opacity: 1;
+    transform: scale(1);
+    border-color: var(--accent);
+    background: #0f0f0f;
+  }
+
+  .version-tag {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  .version-card.active .version-tag {
+    color: var(--accent);
+  }
+
+  .version-metric {
+    font-family: "Syne", sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    color: var(--fg);
+    margin: 8px 0 4px 0;
+    line-height: 1;
+  }
+
+  .version-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .version-bar {
+    height: 3px;
+    background: var(--border);
+    margin-top: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .version-bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transform-origin: left center;
+  }
+
+  .version-card.active .version-bar-fill {
+    width: 100%;
+  }
+
+  .playground {
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .play-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 48px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: start;
+  }
+
+  .query-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .form-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .form-input {
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 14px;
+    padding: 14px 16px;
+    border-radius: 0;
+    transition: border-color 0.2s ease;
+  }
+
+  .form-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  .btn-run {
+    margin-top: 8px;
+    align-self: flex-start;
+    width: fit-content;
+  }
+
+  .status {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: #0a0a0a;
+    margin-top: 8px;
+    border-radius: 0;
+  }
+
+  .status.ok { border-color: var(--accent); color: var(--accent); }
+
+  .pipeline {
+    margin-top: 40px;
+  }
+
+  .pipeline-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .pipeline-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pipeline-step {
+    display: none;
+    grid-template-columns: 48px 1fr;
+    gap: 16px;
+    border: 1px solid var(--border);
+    background: #0a0a0a;
+    padding: 16px 20px;
+    align-items: center;
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  .pipeline-step.visible {
+    display: grid;
+  }
+
+  .step-badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0;
+  }
+
+  .step-badge.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+
+  .step-info .step-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fg);
+    margin-bottom: 4px;
+  }
+
+  .step-info .step-detail {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .step-time {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  .results-card {
+    margin-top: 32px;
+    border: 1px solid var(--border);
+    background: #0a0a0a;
+    padding: 24px;
+    display: none;
+  }
+
+  .results-card.visible {
+    display: block;
+  }
+
+  .results-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .chunk {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chunk:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .chunk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .chunk-rank {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .chunk-source {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .chunk-content {
+    font-size: 13px;
+    color: var(--fg);
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  .answer-card {
+    margin-top: 24px;
+    border: 1px solid var(--border);
+    background: #0a0a0a;
+    padding: 24px;
+    display: none;
+  }
+
+  .answer-card.visible {
+    display: block;
+  }
+
+  .answer-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .answer-text {
+    font-size: 15px;
+    color: var(--fg);
+    line-height: 1.7;
+    margin-bottom: 16px;
+    white-space: pre-wrap;
+  }
+
+  .grade {
+    display: flex;
+    gap: 24px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .grade-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .grade-value {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+
+  .grade-value.ok { color: var(--accent); }
+
+  footer {
+    padding: 80px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 32px;
+  }
+
+  .footer-links a {
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .footer-links a:hover {
+    color: var(--accent);
+  }
+
   .hidden { display: none !important; }
+  .text-accent { color: var(--accent); }
 </style>
 </head>
-<body>
-<div class="container">
-  <header>
-    <h1>EvolveRAG Studio</h1>
-    <span class="badge">Localhost &middot; FastAPI</span>
-  </header>
+<body class="cursor-ready">
+  <div class="cursor"></div>
 
-  <div id="status" class="status hidden">Loading&hellip;</div>
+  <nav>
+    <div class="container nav-inner">
+      <a href="#" class="logo">EVOLVERAG</a>
+      <ul class="nav-links">
+        <li><a href="#hero">Studio</a></li>
+        <li><a href="#benchmarks">Benchmarks</a></li>
+        <li><a href="#playground">Playground</a></li>
+      </ul>
+    </div>
+  </nav>
 
-  <div class="grid">
-    <div class="panel flex-col">
-      <h2>Benchmarks</h2>
-      <table id="bench-table">
-        <thead>
-          <tr>
-            <th style="width:22%">Version</th>
-            <th style="width:26%">Upgrade</th>
-            <th style="width:10%">Chunks</th>
-            <th style="width:12%">Hit Rate</th>
-            <th style="width:12%">MRR</th>
-            <th style="width:18%">Note</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-
-      <div id="query-section">
-        <h2>Run Query</h2>
-        <div class="flex-row">
-          <div style="flex:1">
-            <label>Question</label>
-            <input type="text" id="q-input" placeholder="Ask a question&hellip;" value="What is error ERR-504-GW?">
+  <section id="hero" class="hero">
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <div class="coord coord--tl">01 / HERO</div>
+        <h1 class="display hero-title">
+          <span class="word">EVOLVE</span>
+          <span class="word">RAG</span>
+        </h1>
+        <p class="lead hero-subtitle">
+          An evaluation-driven RAG lab benchmarking retrieval and generation quality across seven incremental versions &mdash; from dense FAISS baseline to production-grade retrieval with 2-layer hallucination defense.
+        </p>
+        <div class="hero-meta">
+          <div class="meta-item">
+            <span class="meta-value mono">9</span>
+            <span class="meta-label">Questions</span>
           </div>
-          <div style="flex:0 0 150px">
-            <label>Version</label>
-            <select id="v-select"></select>
+          <div class="meta-item">
+            <span class="meta-value mono">0.944</span>
+            <span class="meta-label">Peak MRR (V5)</span>
           </div>
-          <div style="flex:0 0 120px">
-            <label>k</label>
-            <input type="number" id="k-input" value="2" min="1" max="5">
-          </div>
-        </div>
-        <div class="flex-row" style="margin-top:8px">
-          <div style="flex:0 0 140px">
-            <label>Category</label>
-            <select id="cat-select">
-              <option value="all">all</option>
-              <option value="hr">hr</option>
-              <option value="tech">tech</option>
-              <option value="billing">billing</option>
-            </select>
-          </div>
-          <div style="flex:0 0 140px">
-            <label>Year</label>
-            <select id="yr-select">
-              <option value="all">all</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
-            </select>
-          </div>
-          <div style="flex:1; align-self:flex-end; gap:8px; display:flex">
-            <button id="run-btn" class="btn-sm">Run Query</button>
-            <button id="clear-btn" class="btn-sm" style="background:#475569">Clear</button>
+          <div class="meta-item">
+            <span class="meta-value mono">9/9</span>
+            <span class="meta-label">Faithfulness (V6)</span>
           </div>
         </div>
       </div>
+      <div class="hero-visual">
+        <div class="hero-visual-inner"></div>
+      </div>
     </div>
+  </section>
 
-    <div class="panel flex-col">
-      <div id="results" class="hidden">
-        <div class="total">Total: <span id="total-ms" class="metric"></span> ms</div>
-        <div class="pipeline" id="pipeline"></div>
-        <div class="chunks" id="chunks"></div>
-        <div class="answer-card" id="answer-card" style="display:none">
-          <div class="answer-label">Answer</div>
+  <section id="benchmarks" class="timeline">
+    <div class="container timeline-inner">
+      <div class="coord coord--tr">02 / BENCHMARKS</div>
+      <span class="timeline-label">v1 &rarr; v7 measured progression</span>
+      <div class="timeline-track" id="timeline-track">
+        <div class="version-card active" data-version="v1">
+          <span class="version-tag">v1 naive</span>
+          <div class="version-metric">0.722</div>
+          <div class="version-desc">Dense FAISS baseline; missed q9.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v2">
+          <span class="version-tag">v2 hybrid</span>
+          <div class="version-metric">0.778</div>
+          <div class="version-desc">BM25 + RRF fusion; q9 rescued.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v3">
+          <span class="version-tag">v3 metadata</span>
+          <div class="version-metric">0.889</div>
+          <div class="version-desc">Category/year pre-filter; q5, q6 to Rank 1.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v4">
+          <span class="version-tag">v4 structure</span>
+          <div class="version-metric">0.889</div>
+          <div class="version-desc">Header splitting; 14 &rarr; 9 chunks.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v5">
+          <span class="version-tag">v5 rerank</span>
+          <div class="version-metric">0.944</div>
+          <div class="version-desc">CrossEncoder re-rank; 8/9 at Rank 1.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v6">
+          <span class="version-tag">v6 eval</span>
+          <div class="version-metric">9/9</div>
+          <div class="version-desc">LLM-as-a-Judge; 100% grounded.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+        <div class="version-card" data-version="v7">
+          <span class="version-tag">v7 production</span>
+          <div class="version-metric">8/9</div>
+          <div class="version-desc">2-layer refusal; cutoff trade-off.</div>
+          <div class="version-bar"><div class="version-bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="playground" class="playground">
+    <div class="container play-inner">
+      <div class="coord coord--bl">03 / PLAYGROUND</div>
+      <div class="query-form">
+        <div class="form-group">
+          <label class="form-label" for="q-input">Question</label>
+          <input type="text" id="q-input" class="form-input" value="What is error ERR-504-GW?" placeholder="Ask a question&hellip;" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="v-select">Version</label>
+            <select id="v-select" class="form-input">
+              <option value="v1">v1 naive</option>
+              <option value="v2">v2 hybrid</option>
+              <option value="v3">v3 metadata</option>
+              <option value="v4">v4 structure</option>
+              <option value="v5">v5 rerank</option>
+              <option value="v6">v6 eval</option>
+              <option value="v7">v7 production</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="k-input">k</label>
+            <input type="number" id="k-input" class="form-input" value="2" min="1" max="5" />
+          </div>
+          <div class="form-group" style="align-self:end;">
+            <button type="button" id="run-btn" class="btn btn--accent btn-run">Run Query</button>
+          </div>
+        </div>
+        <div id="status" class="status">API ready &mdash; http://127.0.0.1:8000</div>
+      </div>
+
+      <div class="pipeline">
+        <span class="pipeline-label">Retrieval pipeline (live)</span>
+        <div class="pipeline-steps" id="pipeline-steps">
+          <div class="pipeline-step">
+            <div class="step-badge">1</div>
+            <div class="step-info">
+              <div class="step-name">Metadata Pre-Filter</div>
+              <div class="step-detail">category / year guards</div>
+              <div class="step-time" id="t-filter">- ms</div>
+            </div>
+          </div>
+          <div class="pipeline-step">
+            <div class="step-badge">2</div>
+            <div class="step-info">
+              <div class="step-name">FAISS Vector Search</div>
+              <div class="step-detail">dense semantic hits</div>
+              <div class="step-time" id="t-faiss">- ms</div>
+            </div>
+          </div>
+          <div class="pipeline-step">
+            <div class="step-badge">3</div>
+            <div class="step-info">
+              <div class="step-name">BM25 Lexical Search</div>
+              <div class="step-detail">exact keyword matches</div>
+              <div class="step-time" id="t-bm25">- ms</div>
+            </div>
+          </div>
+          <div class="pipeline-step">
+            <div class="step-badge">4</div>
+            <div class="step-info">
+              <div class="step-name">RRF Fusion</div>
+              <div class="step-detail">1 / (60 + rank) merge</div>
+              <div class="step-time" id="t-rrf">- ms</div>
+            </div>
+          </div>
+          <div class="pipeline-step">
+            <div class="step-badge">5</div>
+            <div class="step-info">
+              <div class="step-name">CrossEncoder Re-Rank</div>
+              <div class="step-detail">local ms-marco model</div>
+              <div class="step-time" id="t-rerank">- ms</div>
+            </div>
+          </div>
+          <div class="pipeline-step">
+            <div class="step-badge">6</div>
+            <div class="step-info">
+              <div class="step-name">LLM + Judge</div>
+              <div class="step-detail">faithfulness &amp; relevancy</div>
+              <div class="step-time" id="t-llm">- ms</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="results-card" id="results-card">
+          <span class="results-label">Retrieved chunks</span>
+          <div id="chunks-list"></div>
+        </div>
+
+        <div class="answer-card" id="answer-card">
+          <span class="answer-label">Answer</span>
           <div class="answer-text" id="answer-text"></div>
           <div class="grade" id="grade"></div>
-          <div class="llm-note" id="llm-note"></div>
         </div>
       </div>
-      <div id="empty" style="color:#64748b; font-size:0.875rem; padding-top:8px">Run a query to see results here.</div>
     </div>
-  </div>
-</div>
+  </section>
 
-<script>
-const BASE = 'http://127.0.0.1:8000';
-const statusEl = document.getElementById('status');
-const benchBody = document.querySelector('#bench-table tbody');
-const vSelect = document.getElementById('v-select');
-const runBtn = document.getElementById('run-btn');
-const clearBtn = document.getElementById('clear-btn');
-const resultsEl = document.getElementById('results');
-const emptyEl = document.getElementById('empty');
-const pipelineEl = document.getElementById('pipeline');
-const chunksEl = document.getElementById('chunks');
-const answerCard = document.getElementById('answer-card');
-const answerText = document.getElementById('answer-text');
-const gradeEl = document.getElementById('grade');
-const llmNote = document.getElementById('llm-note');
-const totalMs = document.getElementById('total-ms');
-
-async function loadBenchmarks() {
-  try {
-    const res = await fetch(`${BASE}/api/benchmark`);
-    const data = await res.json();
-    statusEl.textContent = 'API connected &middot; LLM: ' + (data.llm_available ? 'yes' : 'no (add GROQ_API_KEY)');
-    statusEl.className = 'status ' + (data.llm_available ? 'ok' : 'warn');
-    statusEl.classList.remove('hidden');
-
-    benchBody.innerHTML = '';
-    vSelect.innerHTML = '';
-    data.benchmarks.forEach(b => {
-      const tr = document.createElement('tr');
-      const hrClass = b.hit_rate >= 100 ? 'metric-good' : b.hit_rate >= 80 ? 'metric' : 'metric-bad';
-      const mrrClass = b.mrr >= 0.9 ? 'metric-good' : b.mrr >= 0.7 ? 'metric' : 'metric-bad';
-      tr.innerHTML = `
-        <td><span class="version-cell">${b.version}</span></td>
-        <td>${b.label}</td>
-        <td>${b.chunks}</td>
-        <td><span class="metric ${hrClass}">${b.hit_rate}%</span></td>
-        <td><span class="metric ${mrrClass}">${b.mrr}</span></td>
-        <td style="color:#94a3b8;font-size:0.8125rem">${b.note}</td>
-      `;
-      benchBody.appendChild(tr);
-
-      const opt = document.createElement('option');
-      opt.value = b.version;
-      opt.textContent = b.label;
-      vSelect.appendChild(opt);
-    });
-  } catch (e) {
-    statusEl.textContent = 'API unreachable: ' + e.message;
-    statusEl.className = 'status err';
-    statusEl.classList.remove('hidden');
-  }
-}
-
-function renderPipeline(steps) {
-  pipelineEl.innerHTML = '';
-  steps.forEach(s => {
-    const div = document.createElement('div');
-    div.className = 'step ' + (s.active ? 'active' : 'inactive');
-    const dot = document.createElement('div');
-    dot.className = 'dot';
-    const label = document.createElement('div');
-    label.className = 'label';
-    label.textContent = s.name;
-    const detail = document.createElement('div');
-    detail.className = 'detail';
-    detail.textContent = s.detail + ' &middot; ' + s.ms + ' ms';
-    div.appendChild(dot);
-    div.appendChild(label);
-    div.appendChild(detail);
-    pipelineEl.appendChild(div);
-  });
-}
-
-function renderChunks(chunks) {
-  chunksEl.innerHTML = '';
-  if (!chunks.length) {
-    chunksEl.innerHTML = '<div style="color:#64748b;font-size:0.8125rem;padding:8px">No chunks retrieved.</div>';
-    return;
-  }
-  chunks.forEach(c => {
-    const div = document.createElement('div');
-    div.className = 'chunk';
-    const scoreClass = c.score_type === 'CrossEncoder' ? 'metric' : 'metric';
-    const scoreStr = c.score !== null ? c.score.toFixed(3) : '—';
-    div.innerHTML = `
-      <div class="chunk-header">
-        <span class="chunk-rank">Rank ${c.rank}</span>
-        <span class="chunk-meta">${c.source} &middot; ${c.category} &middot; ${c.year}</span>
-        <span class="chunk-meta score">${c.score_type}: ${scoreStr}</span>
+  <footer>
+    <div class="container footer-inner">
+      <div>EvolveRAG &middot; localhost:8000</div>
+      <div class="footer-links">
+        <a href="/api/benchmark">API Benchmark</a>
+        <a href="/api/query">API Query</a>
+        <a href="https://github.com/19anveshh/EvolveRAG">GitHub</a>
       </div>
-      <div class="chunk-content">${escapeHtml(c.content)}</div>
-    `;
-    chunksEl.appendChild(div);
-  });
-}
+    </div>
+  </footer>
 
-function renderAnswer(answer, grade) {
-  if (!answer) {
-    answerCard.style.display = 'none';
-    return;
-  }
-  answerCard.style.display = 'block';
-  answerText.textContent = answer;
-  if (grade) {
-    const fClass = grade.faithfulness === 1 ? 'grade-1' : 'grade-0';
-    const rClass = grade.relevancy === 1 ? 'grade-1' : 'grade-0';
-    gradeEl.innerHTML = `
-      <div class="grade-item"><span>Faithfulness:</span> <span class="grade-value ${fClass}">${grade.faithfulness}</span></div>
-      <div class="grade-item"><span>Relevancy:</span> <span class="grade-value ${rClass}">${grade.relevancy}</span></div>
-      ${grade.reason ? `<div class="llm-note">${escapeHtml(grade.reason)}</div>` : ''}
-    `;
-  } else {
-    gradeEl.innerHTML = '';
-  }
-}
-
-function escapeHtml(s) {
-  if (!s) return '';
-  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m]));
-}
-
-async function runQuery() {
-  runBtn.disabled = true;
-  runBtn.innerHTML = '<span class="spinner"></span> Running&hellip;';
-  resultsEl.classList.add('hidden');
-  emptyEl.classList.add('hidden');
-
-  const payload = {
-    question: document.getElementById('q-input').value.trim(),
-    version: vSelect.value,
-    category: document.getElementById('cat-select').value,
-    year: document.getElementById('yr-select').value,
-    k: parseInt(document.getElementById('k-input').value, 10) || 2,
-    use_llm: vSelect.value === 'v6',
-  };
-
-  try {
-    const res = await fetch(`${BASE}/api/query`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload),
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12/dist/ScrollTrigger.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.3.30/dist/lenis.min.js"></script>
+  <script>
+    /* ---------- Lenis smooth scroll ---------- */
+    const lenis = new Lenis({
+      duration: 1.2,
+      easing: (t) => Math.min(1, 1 - Math.pow(1 - t, 3)),
+      direction: 'vertical',
+      gestureDirection: 'vertical',
+      smooth: true,
+      smoothTouch: false,
+      touchMultiplier: 2,
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
+    function raf(time) {
+      lenis.raf(time);
+      requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
 
-    totalMs.textContent = data.total_ms + ' ms';
-    renderPipeline(data.pipeline_steps);
-    renderChunks(data.chunks);
-    renderAnswer(data.answer, data.grade);
-    resultsEl.classList.remove('hidden');
-  } catch (e) {
-    alert('Query failed: ' + e.message);
-  } finally {
-    runBtn.disabled = false;
-    runBtn.textContent = 'Run Query';
-  }
-}
+    gsap.registerPlugin(ScrollTrigger);
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => {
+      lenis.raf(time * 1000);
+    });
+    gsap.ticker.lagSmoothing(0);
 
-clearBtn.addEventListener('click', () => {
-  resultsEl.classList.add('hidden');
-  emptyEl.classList.remove('hidden');
-  pipelineEl.innerHTML = '';
-  chunksEl.innerHTML = '';
-  answerCard.style.display = 'none';
-});
+    /* ---------- Custom cursor ---------- */
+    const cursor = document.querySelector('.cursor');
+    const hoverables = document.querySelectorAll('a, button, select, input, .version-card, .btn');
 
-runBtn.addEventListener('click', runQuery);
-document.getElementById('q-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runQuery(); } });
+    window.addEventListener('mousemove', (e) => {
+      gsap.to(cursor, {
+        x: e.clientX,
+        y: e.clientY,
+        duration: 0.15,
+        ease: 'power2.out',
+      });
+    });
 
-loadBenchmarks();
-</script>
+    hoverables.forEach((el) => {
+      el.addEventListener('mouseenter', () => cursor.classList.add('cursor--hover'));
+      el.addEventListener('mouseleave', () => cursor.classList.remove('cursor--hover'));
+    });
+
+    /* ---------- Magnetic buttons ---------- */
+    document.querySelectorAll('.btn').forEach((btn) => {
+      btn.addEventListener('mousemove', (e) => {
+        const rect = btn.getBoundingClientRect();
+        const x = e.clientX - rect.left - rect.width / 2;
+        const y = e.clientY - rect.top - rect.height / 2;
+        gsap.to(btn, { x: x * 0.4, y: y * 0.4, duration: 0.4, ease: 'power2.out' });
+      });
+      btn.addEventListener('mouseleave', () => {
+        gsap.to(btn, { x: 0, y: 0, duration: 0.4, ease: 'power2.out' });
+      });
+    });
+
+    /* ---------- Moment 1: Hero SplitText-style reveal ---------- */
+    const words = document.querySelectorAll('.hero-title .word');
+    gsap.from(words, {
+      y: 60,
+      opacity: 0,
+      duration: 0.8,
+      stagger: 0.15,
+      ease: 'power3.out',
+      delay: 0.3,
+    });
+
+    gsap.from('.hero-subtitle', {
+      y: 30,
+      opacity: 0,
+      duration: 0.8,
+      ease: 'power3.out',
+      delay: 0.7,
+    });
+
+    gsap.from('.hero-meta .meta-item', {
+      y: 30,
+      opacity: 0,
+      duration: 0.6,
+      stagger: 0.15,
+      ease: 'power3.out',
+      delay: 1.0,
+    });
+
+    gsap.from('.hero-visual', {
+      clipPath: 'inset(0% 100% 0% 0%)',
+      duration: 1.2,
+      ease: 'power3.inOut',
+      delay: 0.6,
+    });
+
+    /* ---------- Moment 2: Pinned scroll-scrubbed timeline ---------- */
+    const track = document.getElementById('timeline-track');
+    const versions = ['v1','v2','v3','v4','v5','v6','v7'];
+
+    gsap.to(track, {
+      x: () => -(track.scrollWidth - window.innerWidth),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.timeline',
+        start: 'top top',
+        end: '+=1200',
+        scrub: 1,
+        pin: true,
+        anticipatePin: 1,
+      },
+    });
+
+    versions.forEach((v) => {
+      gsap.fromTo(
+        document.querySelector(`.version-card[data-version="${v}"]`),
+        { opacity: 0.3, scale: 0.9, filter: 'grayscale(1)' },
+        {
+          opacity: 1,
+          scale: 1,
+          filter: 'grayscale(0)',
+          duration: 0.5,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: `.version-card[data-version="${v}"]`,
+            start: 'center center',
+            end: 'center center',
+            scrub: true,
+            toggleActions: 'play none none reverse',
+          },
+        }
+      );
+    });
+
+    /* ---------- Moment 3 & 4: Playground API + staggered pipeline ---------- */
+    const qInput = document.getElementById('q-input');
+    const vSelect = document.getElementById('v-select');
+    const kInput = document.getElementById('k-input');
+    const runBtn = document.getElementById('run-btn');
+    const statusEl = document.getElementById('status');
+    const pipelineSteps = document.querySelectorAll('.pipeline-step');
+    const stepTimes = {
+      filter: document.getElementById('t-filter'),
+      faiss: document.getElementById('t-faiss'),
+      bm25: document.getElementById('t-bm25'),
+      rrf: document.getElementById('t-rrf'),
+      rerank: document.getElementById('t-rerank'),
+      llm: document.getElementById('t-llm'),
+    };
+    const resultsCard = document.getElementById('results-card');
+    const chunksList = document.getElementById('chunks-list');
+    const answerCard = document.getElementById('answer-card');
+    const answerText = document.getElementById('answer-text');
+    const gradeEl = document.getElementById('grade');
+
+    const stepEls = {
+      filter: pipelineSteps[0],
+      faiss: pipelineSteps[1],
+      bm25: pipelineSteps[2],
+      rrf: pipelineSteps[3],
+      rerank: pipelineSteps[4],
+      llm: pipelineSteps[5],
+    };
+
+    function resetPipeline() {
+      pipelineSteps.forEach((el) => {
+        el.classList.remove('visible');
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(20px)';
+      });
+      Object.values(stepTimes).forEach((el) => { el.textContent = '- ms'; });
+      resultsCard.classList.remove('visible');
+      answerCard.classList.remove('visible');
+      chunksList.innerHTML = '';
+      answerText.textContent = '';
+      gradeEl.innerHTML = '';
+    }
+
+    function activateStep(key, ms) {
+      const el = stepEls[key];
+      el.classList.add('visible');
+      gsap.to(el, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' });
+      gsap.to(stepTimes[key], { textContent: `${ms} ms`, duration: 0.6, ease: 'power2.out' });
+    }
+
+    function renderChunks(chunks) {
+      chunksList.innerHTML = chunks.map((c, i) => `
+        <div class="chunk">
+          <div class="chunk-header">
+            <span class="chunk-rank">Rank ${c.rank}</span>
+            <span class="chunk-source">${c.source} &middot; ${c.category} &middot; ${c.year}</span>
+          </div>
+          <div class="chunk-content">${escapeHtml(c.content)}</div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      return String(s).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[m]));
+    }
+
+    async function runQuery() {
+      resetPipeline();
+      statusEl.textContent = 'Running query&hellip;';
+      statusEl.className = 'status';
+
+      const payload = {
+        question: qInput.value.trim(),
+        version: vSelect.value,
+        category: 'all',
+        year: 'all',
+        k: parseInt(kInput.value, 10) || 2,
+        use_llm: true,
+      };
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        statusEl.textContent = `Complete &mdash; ${data.total_ms} ms`;
+        statusEl.className = 'status ok';
+
+        const steps = [
+          { key: 'filter', ms: data.pipeline_steps[0]?.ms },
+          { key: 'faiss', ms: data.pipeline_steps[1]?.ms },
+          { key: 'bm25', ms: data.pipeline_steps[2]?.ms },
+          { key: 'rrf', ms: data.pipeline_steps[3]?.ms },
+          { key: 'rerank', ms: data.pipeline_steps[4]?.ms },
+          { key: 'llm', ms: data.pipeline_steps[5]?.ms },
+        ];
+
+        let delay = 0;
+        steps.forEach(({ key, ms }) => {
+          gsap.delayedCall(delay, () => activateStep(key, ms));
+          delay += 0.25;
+        });
+
+        gsap.delayedCall(delay + 0.2, () => {
+          resultsCard.classList.add('visible');
+          gsap.fromTo(resultsCard, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' });
+          renderChunks(data.chunks || []);
+        });
+
+        if (data.answer) {
+          gsap.delayedCall(delay + 0.5, () => {
+            answerCard.classList.add('visible');
+            gsap.fromTo(answerCard, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' });
+            answerText.textContent = data.answer || '';
+            if (data.grade) {
+              gradeEl.innerHTML = `
+                <div class="grade-item">
+                  <span>Faithfulness</span>
+                  <span class="grade-value ${data.grade.faithfulness === 1 ? 'ok' : ''}">${data.grade.faithfulness}</span>
+                </div>
+                <div class="grade-item">
+                  <span>Relevancy</span>
+                  <span class="grade-value ${data.grade.relevancy === 1 ? 'ok' : ''}">${data.grade.relevancy}</span>
+                </div>
+              `;
+            }
+          });
+        } else {
+          answerCard.classList.remove('visible');
+        }
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+        statusEl.className = 'status';
+      }
+    }
+
+    runBtn.addEventListener('click', runQuery);
+    qInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runQuery(); } });
+  </script>
 </body>
 </html>
