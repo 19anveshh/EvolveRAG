@@ -1,99 +1,60 @@
 # EvolveRAG
 
-A step-by-step RAG evaluation lab that benchmarks retrieval and generation quality across seven incremental versions. It starts from a basic dense FAISS baseline (V1) and evolves to a production-grade RAG system with multi-format ingestion, auto-extracted metadata, Cross-Encoder re-ranking, 2-layer hallucination defense, and a Pydantic LLM-as-a-Judge evaluator (V7).
+**EvolveRAG** is my first end-to-end, evaluation-driven RAG project—built to move past "tutorial Naive RAG" and measure, step by step, how each retrieval and generation upgrade actually impacts accuracy, ranking quality, latency, and hallucination safety.
 
-## Dataset & Eval Design
+Instead of wrapping everything in a black-box framework, I built the core retrieval fusion, tokenization, metadata filtering, and evaluation harness from scratch in Python (using minimal LangChain wrappers only for document objects, text splitters, and the FAISS vector index), benchmarking every single change against the same golden test set from **V1 to V7**.
 
-The lab uses four realistic company markdown docs plus a nine-question golden eval set engineered to test three failure modes:
+---
 
-- Exact error/policy codes (`ERR-504-GW`, `POL-409`)
-- Year/category collisions (2025 vs. 2026 HR policies)
-- Semantic and table lookups
+## How I Built This (Transparency & Ownership)
 
-| File | Purpose |
-|------|---------|
-| `data/hr_policy_2025.md` | HR policy document, 2025 |
-| `data/hr_policy_2026.md` | HR policy document, 2026 |
-| `data/error_codes.md` | Technical error codes |
-| `data/pricing_faq.md` | Billing / pricing FAQ |
-| `eval/eval_set.json` | 9-question golden eval set with expected source + keyword |
+- **Built & benchmarked hands-on (V1 – V6 Core Engine):**
+  - Designed the 4-document multi-file corpus (`data/`) and the 9-question golden eval set (`eval/eval_set.json`) to expose real RAG failure modes (exact error codes, 2025 vs. 2026 policy collisions, and paraphrased/table lookups).
+  - Implemented the automated **Hit Rate** and **MRR** evaluation harness, hyphen-preserving BM25 tokenization, **Reciprocal Rank Fusion (RRF)**, zero-score BM25 candidate filtering, metadata pre-filtering, structure-aware header chunking, local Cross-Encoder re-ranking, and structured Pydantic **LLM-as-a-Judge** grading.
+- **AI-assisted scaffolding (V7 & Studio UI):**
+  - After building and proving the V1–V6 retrieval and evaluation pipeline myself, I used AI pair-programming (Gemini and local Hermes with NVIDIA Nemotron) to accelerate scaffolding the V7 production wrapper (`v7_production_rag.py`) and the interactive FastAPI + HTML/JS visualizer (`app.py` and `frontend/index.html`) so the pipeline could be inspected and demoed live on localhost.
 
-## Measured Benchmark Results
+---
 
-| Version | Upgrade | Chunks | Hit Rate | MRR | Faithfulness | Answer Relevancy |
-|---------|---------|--------|----------|-----|--------------|------------------|
-| `v1_naive_rag.py` | Naive RAG (FAISS + `all-MiniLM-L6-v2`) | 14 | 8/9 (88.9%) | 0.722 | — | — |
-| `v2_hybrid_rag.py` | + BM25 (`BM25Okapi`) + Hybrid RRF Fusion | 14 | 9/9 (100.0%) | 0.778 | — | — |
-| `v3_metadata_rag.py` | + Metadata Pre-Filtering (`category`, `year`) + Zero-Score BM25 Guard | 14 | 9/9 (100.0%) | 0.889 | — | — |
-| `v4_structure_rag.py` | + Structure-Aware Splitting (`MarkdownHeaderTextSplitter`, `strip_headers=False`) | 9 | 9/9 (100.0%) | 0.889 | — | — |
-| `v5_rerank_rag.py` | + Local Cross-Encoder Re-ranker (`ms-marco-MiniLM-L-6-v2`, ~213 ms/query CPU) | 9 | 9/9 (100.0%) | 0.944 | — | — |
-| `v7_production_rag.py` | + Auto-metadata, multi-format ingestion (`.md`/`.txt`/`.pdf`), rate limiting, and 2-layer refusal (`-10.8` CrossEncoder cutoff + LLM guardrail) | 9 | 8/9 (88.9%) | 0.889 | 8/9 (88.9%) | 8/9 (88.9%) |
+## Measured Progression: From V1 Baseline to V7
 
-### Key Takeaways
+Every version was evaluated against the exact same 9-question golden eval set (`k=2`):
 
-- Hit Rate alone hides ranking issues. V1 hit 88.9%, but MRR (0.722) exposed three Rank-2 misses that Hit Rate treated the same as Rank-1 hits.
-- Filtering zero-score BM25 candidates before RRF prevents irrelevant chunks from getting free rank points, lifting MRR from 0.778 to 0.889.
-- Structure-aware splitting reduced 14 fragmented chunks to 9 clean sections and fixed `q1`. Cross-Encoder re-ranking broke RRF ties to reach 0.944 MRR.
+| Version | What Was Added | Chunks | Hit Rate | MRR | Faithfulness | Answer Relevancy | Key Improvement / Finding |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `v1_naive_rag.py` | Naive RAG (FAISS + `all-MiniLM-L6-v2`) | 14 | 8/9 (88.9%) | 0.722 | — | — | Baseline: missed `q9` completely; 3 queries stuck at Rank 2 |
+| `v2_hybrid_rag.py` | + BM25 (`BM25Okapi`) + custom RRF Fusion | 14 | 9/9 (100.0%) | 0.778 | — | — | Hit Rate jumped `88.9% -> 100%`; MRR `+0.056` (`q9` rescued) |
+| `v3_metadata_rag.py` | + Metadata Pre-Filtering (`category`, `year`) + Zero-Score BM25 Guard | 14 | 9/9 (100.0%) | 0.889 | — | — | MRR `+0.111`; stopped 2025/2026 HR collisions (`q5`, `q6` -> Rank 1) |
+| `v4_structure_rag.py` | + Structure-Aware Splitting (`MarkdownHeaderTextSplitter`, `strip_headers=False`) | 9 | 9/9 (100.0%) | 0.889 | — | — | Cut 14 fragmented chunks -> 9 clean sections; fixed `q1` (`ERR-504-GW` -> Rank 1) |
+| `v5_rerank_rag.py` | + Local Cross-Encoder Re-ranker (`ms-marco-MiniLM-L-6-v2`, ~213 ms/query CPU) | 9 | 9/9 (100.0%) | 0.944 | — | — | Peak retrieval: **+30.7% MRR lift vs. V1** (`0.722 -> 0.944`), 8/9 at Rank 1 |
+| `v6_full_rag_eval.py` | + Groq LLM (`openai/gpt-oss-120b`) + Pydantic LLM-as-a-Judge | 9 | 9/9 (100.0%) | 0.944 | 9/9 (100.0%) | 9/9 (100.0%) | Zero hallucinations; 100% grounded and relevant answers |
+| `v7_production_rag.py` | + Multi-format ingestion (`.md`/`.txt`/`.pdf`), auto-metadata, rate limiting, and 2-layer refusal (`-11.0` cutoff + LLM guardrail) | 9 | 8/9 (88.9%) | 0.889 | 8/9 (88.9%) | 8/9 (88.9%) | Caught **2/2 out-of-scope traps**; exposed a real Precision vs. Recall cutoff trade-off |
 
-## Quickstart
+---
 
-Clone the repo:
+## What Improved & Engineering Lessons Learned
+
+1. **V1 -> V2 (`0.722 -> 0.778` MRR, `88.9% -> 100%` Hit Rate):** Dense vectors alone struggled with exact codes (`ERR-504-GW`, `POL-409`) and missed `q9`. Adding `BM25Okapi` with a hyphen-preserving regex tokenizer (`[a-z0-9-]+`) and fusing ranks via RRF (`1 / (60 + rank)`) immediately rescued the missed query.
+2. **V2 -> V3 (`0.778 -> 0.889` MRR):** Adding `category` and `year` pre-filtering stopped 2025 HR policies from outranking 2026 HR policies on `q5` and `q6`. Equally important: filtering out `bm25_scores[i] == 0` candidates before RRF prevented irrelevant zero-overlap chunks from receiving free rank points.
+3. **V3 -> V4 (`14 -> 9` clean chunks):** Replacing fixed 250-character splitting with `MarkdownHeaderTextSplitter(strip_headers=False)` stopped mid-section cuts, kept the pricing table intact, and pushed `q1` (`ERR-504-GW`) to Rank 1 while revealing a minor RRF tie on `q3`.
+4. **V4 -> V5 (`0.889 -> 0.944` MRR):** Re-ranking the top-6 hybrid shortlist with a local Cross-Encoder (`ms-marco-MiniLM-L-6-v2`) broke the `q3` RRF tie and pushed 8 out of 9 queries to Rank 1 at ~213 ms/query on CPU.
+5. **V5 -> V6 (`9/9` Faithfulness & Answer Relevancy):** Wiring the V5 retriever into an LLM with a strict Pydantic-structured LLM-as-a-Judge confirmed 100% grounded answers across all 9 queries.
+6. **V6 -> V7 (2-Layer Hallucination Defense & Threshold Trade-off):** Testing two out-of-scope trap questions (*"NovaTech office Wi-Fi password"* and *"2024 Cricket World Cup"*) showed how a `-11.0` Cross-Encoder cutoff blocks unrelated queries at **Layer 1** (saving LLM tokens) while the strict prompt guardrail blocks in-domain unanswerable queries at **Layer 2** (`"I don't know"`). It also exposed a genuine production trade-off: the compact 22M-parameter CPU Cross-Encoder scored the heavy paraphrase `q9` (*"charities"* -> *"Non-profit"*) at `-11.316` vs. the Cricket trap at `-11.106`—demonstrating why strict retriever cutoffs trade paraphrase recall for token savings unless paired with a larger reranker (e.g., `bge-reranker-v2-m3`).
+
+---
+
+## Tech Stack
+
+- **Core Retrieval & Evals:** Python, `FAISS`, `rank-bm25`, `sentence-transformers` (`all-MiniLM-L6-v2` + `ms-marco-MiniLM-L-6-v2`), `pydantic`
+- **Document & LLM Wrappers:** `langchain-core`, `langchain-text-splitters`, `langchain-huggingface`, `langchain-groq`, `pypdf`
+- **Local Demo UI:** `FastAPI`, `Uvicorn`, vanilla HTML/CSS/JS (`frontend/index.html`)
+- **Environment:** `uv` (`pyproject.toml`, `uv.lock`)
+
+---
+
+## Quickstart (`uv`)
 
 ```bash
 git clone https://github.com/19anveshh/EvolveRAG.git
 cd EvolveRAG
-```
-
-Sync dependencies with `uv`:
-
-```bash
 uv sync
-```
-
-Copy `.env.example` to `.env` and add your `GROQ_API_KEY` (needed only for `v6_full_rag_eval.py`):
-
-```bash
-cp .env.example .env
-```
-
-Run any version:
-
-```bash
-uv run python v1_naive_rag.py
-uv run python v2_hybrid_rag.py
-uv run python v3_metadata_rag.py
-uv run python v4_structure_rag.py
-uv run python v5_rerank_rag.py
-uv run python v6_full_rag_eval.py
-uv run python v7_production_rag.py
-```
-
-## Version Summary
-
-| Version | What changed |
-|---------|--------------|
-| V1 | Dense-only FAISS retrieval; baseline Hit Rate and MRR auto-eval |
-| V2 | Added BM25 keyword search fused with FAISS via Reciprocal Rank Fusion |
-| V3 | Added metadata pre-filtering (`category`, `year`) and zero-score BM25 guard |
-| V4 | Switched from fixed-size character splitting to markdown header-based splitting |
-| V5 | Added a local Cross-Encoder to re-rank the top-6 hybrid shortlist down to top-2 |
-|| V6 | Connected an LLM to the V5 retriever and added Pydantic LLM-as-a-Judge grading Faithfulness and Answer Relevancy |
-|| V7 | Added production-grade features: multi-format ingestion (`.md`/`.txt`/`.pdf`), auto-extracted metadata, per-client rate limiting, CrossEncoder score-cutoff compression, and 2-layer hallucination defense |
-
-## Interactive Local UI (`EvolveRAG Studio`)
-
-Launch the FastAPI motion-graphics dashboard locally:
-
-```bash
-uv run uvicorn app:app --reload --port 8000
-```
-
-Then open `http://127.0.0.1:8000` in your browser. The studio lets you:
-
-- Run queries against any version (V1–V7) and watch the full retrieval pipeline execute in real time
-- See per-stage timing (Metadata Pre-Filter → FAISS → BM25 → RRF Fusion → Cross-Encoder Rerank → LLM + Judge)
-- View retrieved chunks with CrossEncoder scores, source, category, and year metadata
-- Read LLM-generated answers with Pydantic Judge Faithfulness and Answer Relevancy grades
-- Inspect benchmark results across all versions
-
-`GROQ_API_KEY` is only needed for V6/V6-equivalent LLM answering in V7; retrieval-only modes work without it.
