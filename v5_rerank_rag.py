@@ -110,38 +110,39 @@ def rerank_search(question: str, filters: dict, k: int = 2) -> list[Document]:
     ranked = sorted(zip(scores, candidates), key=lambda x: x[0], reverse=True)
     return [doc for _, doc in ranked[:k]]
 
-eval_files = list((BASE_DIR / "eval").rglob("*.json"))
+if __name__ == "__main__":
+    eval_files = list((BASE_DIR / "eval").rglob("*.json"))
 
-for json_file in eval_files:
-    data = json.loads(json_file.read_text(encoding="utf-8"))
+    for json_file in eval_files:
+        data = json.loads(json_file.read_text(encoding="utf-8"))
 
-    hits = 0
-    mrr_total = 0.0
-    total_ms = 0.0
+        hits = 0
+        mrr_total = 0.0
+        total_ms = 0.0
 
-    for item in data:
-        question = item["question"]
-        filters = item.get("filters", {})
+        for item in data:
+            question = item["question"]
+            filters = item.get("filters", {})
 
-        start = time.perf_counter()
-        result = rerank_search(question, filters=filters, k=2)
-        total_ms += (time.perf_counter() - start) * 1000
+            start = time.perf_counter()
+            result = rerank_search(question, filters=filters, k=2)
+            total_ms += (time.perf_counter() - start) * 1000
 
-        found = False
-        for rank, doc in enumerate(result):
-            same_source = doc.metadata["source"] == item["expected_source"]
-            has_keyword = item["expected_keyword"].lower() in doc.page_content.lower()
+            found = False
+            for rank, doc in enumerate(result):
+                same_source = doc.metadata["source"] == item["expected_source"]
+                has_keyword = item["expected_keyword"].lower() in doc.page_content.lower()
 
-            if same_source and has_keyword:
-                hits += 1
-                mrr_total += 1 / (rank + 1)
-                print(f"PASS [{item['id']}] (Rank {rank + 1}) -> {question}")
-                found = True
-                break
+                if same_source and has_keyword:
+                    hits += 1
+                    mrr_total += 1 / (rank + 1)
+                    print(f"PASS [{item['id']}] (Rank {rank + 1}) -> {question}")
+                    found = True
+                    break
 
-        if not found:
-            print(f"FAIL [{item['id']}] -> {question}")
+            if not found:
+                print(f"FAIL [{item['id']}] -> {question}")
 
-    print(f"\nV5 Reranked+Hybrid Hit Rate: {hits}/{len(data)} ({hits / len(data) * 100:.1f}%)")
-    print(f"V5 Reranked+Hybrid MRR:      {mrr_total / len(data):.3f}")
-    print(f"Avg Retrieval Latency:       {total_ms / len(data):.1f} ms / query")
+        print(f"\nV5 Reranked+Hybrid Hit Rate: {hits}/{len(data)} ({hits / len(data) * 100:.1f}%)")
+        print(f"V5 Reranked+Hybrid MRR:      {mrr_total / len(data):.3f}")
+        print(f"Avg Retrieval Latency:       {total_ms / len(data):.1f} ms / query")

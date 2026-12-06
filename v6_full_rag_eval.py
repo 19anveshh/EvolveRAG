@@ -14,7 +14,6 @@ import os
 from v5_rerank_rag import rerank_search
 
 load_dotenv()  # Reads GROQ_API_KEY (or GOOGLE_API_KEY) from your .env file
-load_dotenv()
 
 llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0)
 # Or for Gemini:
